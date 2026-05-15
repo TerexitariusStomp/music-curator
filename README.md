@@ -1,38 +1,37 @@
 # Music Curator 🎵
 
-**AI-powered music discovery and download system.** Analyzes your existing music library, discovers similar artists, searches Soulseek/torrents, downloads, and syncs to Jellyfin — all on autopilot.
+**AI-powered music discovery and download system.** Seed it with your existing library (via CSV export from SoundCloud/Spotify), then it autonomously discovers similar artists, searches Soulseek/torrents, downloads, and syncs to Jellyfin — all on autopilot.
 
 ## How It Works
 
 ```
-┌──────────────────┐    ┌──────────────────┐    ┌──────────────────┐
-│  YOUR LIBRARY    │    │   AI DISCOVERY   │    │  DOWNLOAD PIPELINE│
-│                  │    │                  │    │                  │
-│ Jellyfin Music   │───▶│ web_search for   │───▶│ Soulseek search  │
-│ AudioMuse-AI     │    │ similar artists  │    │ Torrent fallback │
-│ sonic analysis   │    │ + top tracks     │    │ Queue & download │
-│ genre/mood data  │    │                  │    │                  │
-└──────────────────┘    └──────────────────┘    └────────┬─────────┘
-                                                          │
-                                                          ▼
-                                                  ┌──────────────────┐
-                                                  │  SYNC TO JELLYFIN│
-                                                  │                  │
-                                                  │ auto-organize by │
-                                                  │ artist folder    │
-                                                  │ trigger scan     │
-                                                  └──────────────────┘
+     ┌──────────────────┐
+     │  SEED YOUR MUSIC │
+     │                  │
+     │ TuneMyMusic CSV  │── Export your liked tracks from SoundCloud,
+     │ (SoundCloud,     │   Spotify, Apple Music, YouTube, etc.
+     │  Spotify, etc.)  │   as a CSV file.
+     └────────┬─────────┘
+              │
+              ▼
+┌────────────────────────────┐    ┌──────────────────┐    ┌──────────────────┐
+│  YOUR EVOLVING LIBRARY     │    │   AI DISCOVERY   │    │  DOWNLOAD PIPELINE│
+│                            │    │   (weekly cron)  │    │                  │
+│ Jellyfin Music (grows)     │───▶│ web_search for   │───▶│ Soulseek search  │
+│ AudioMuse-AI sonic         │    │ similar artists  │    │ Torrent fallback │
+│ analysis                   │    │ + top tracks     │    │ Queue & download │
+│ genre/mood data            │    │                  │    │                  │
+└────────────────────────────┘    └──────────────────┘    └────────┬─────────┘
+                                                                     │
+                                                                     ▼
+                                                             ┌──────────────────┐
+                                                             │  SYNC TO JELLYFIN│
+                                                             │                  │
+                                                             │ auto-organize by │
+                                                             │ artist folder    │
+                                                             │ trigger scan     │
+                                                             └──────────────────┘
 ```
-
-## Features
-
-- **Fully dynamic** — no hardcoded artist lists. Reads your actual library every run
-- **AI-powered discovery** — uses web_search to find artists similar to what you listen to
-- **Multi-source download** — Soulseek (primary), SoundCloud (scdl), torrents (Jackett)
-- **Sonic fingerprinting** — optional AudioMuse-AI integration for audio-based similarity
-- **Jellyfin auto-sync** — organizes downloads into artist folders and triggers library scan
-- **Weekly schedule** — runs every Monday at 6AM UTC (configurable)
-- **Self-hosted** — all services run locally via Docker, no external dependencies
 
 ## Quick Start
 
@@ -67,12 +66,43 @@ This starts:
 - **FlareSolverr** — Cloudflare bypass for private trackers (port 8191)
 - **SABnzbd** — Usenet downloader (port 8075)
 
-### 3. Configure Jackett
+### 3. Seed Your Library (Initial Batch)
+
+Import your existing music taste from SoundCloud, Spotify, Apple Music, etc.:
+
+```bash
+# Step 1: Go to https://www.tunemymusic.com/home
+# Step 2: Click "Let's Start" → choose source platform (SoundCloud, Spotify, etc.)
+# Step 3: Log in and select the tracks/playlists you want to export
+# Step 4: Choose destination "Download as CSV" → export the file
+# Step 5: Run the seed script:
+
+python3 scripts/seed_from_csv.py ~/Downloads/tunemymusic-export.csv
+```
+
+This feeds your liked tracks into the **discovery queue**. The curator will search Soulseek for every track and download what it finds.
+
+```bash
+# Then run the download pipeline:
+python3 scripts/curator.py
+```
+
+### 4. Run AI Discovery & Download
+
+After seeding, the system finds new music you'll like:
+
+```bash
+python3 scripts/curator.py
+```
+
+The weekly cron job handles this automatically going forward.
+
+### 5. Configure Jackett (Torrent Fallback)
 
 Open http://localhost:9117 → **Add Indexer** → check public trackers:
 - 1337x, KickAssTorrents, LimeTorrents, The Pirate Bay, TorrentGalaxy
 
-### 4. Optional: AudioMuse-AI (Sonic Analysis)
+### 6. Optional: AudioMuse-AI (Sonic Analysis)
 
 For audio-based similarity (analyzes actual sound, not just metadata):
 
@@ -82,16 +112,39 @@ docker compose -f deployment/audiomuse-docker-compose.yml up -d
 
 Then visit http://localhost:8002 to run the Setup Wizard.
 
-### 5. Run Discovery
+## Seeding Your Library (Detailed)
 
-The weekly cron job handles this automatically, but you can trigger it manually:
+### Why Seed?
 
-```bash
-# AI discovers similar artists + their top tracks
-# (this runs as part of the cron with web_search)
-# Then download:
-python3 scripts/curator.py
-```
+The curator needs a starting point — a taste profile of music you like. The easiest way is to export your existing libraries from any music service.
+
+### Supported Sources (via TuneMyMusic)
+
+| Source | Export Format |
+|--------|--------------|
+| **SoundCloud** | Liked tracks, playlists → CSV |
+| **Spotify** | Liked songs, playlists → CSV |
+| **Apple Music** | Playlists → CSV |
+| **YouTube Music** | Liked videos, playlists → CSV |
+| **Deezer** | Favorites, playlists → CSV |
+| **Tidal** | Playlists → CSV |
+| **Amazon Music** | Playlists → CSV |
+
+### How It Works
+
+1. Go to [TuneMyMusic](https://www.tunemymusic.com/home)
+2. Click **"Let's Start"**
+3. Pick your source (SoundCloud, Spotify, etc.)
+4. Authorize and select the songs/playlists you want
+5. Choose **"Download as CSV"** as the destination
+6. Save the CSV file
+7. Run `python3 scripts/seed_from_csv.py path/to/export.csv`
+
+The script parses the CSV, deduplicates tracks, and adds them to the discovery queue. Then `curator.py` searches Soulseek for each one and downloads what it finds.
+
+### Re-Seeding
+
+You can run the seed script as many times as you like — it appends to the queue and skips duplicates. Over time your taste profile grows richer and the AI discovery makes better recommendations.
 
 ## Architecture
 
@@ -119,6 +172,7 @@ music-curator/
 │   └── slskd.yml.example            # Soulseek config template
 ├── scripts/
 │   ├── curator.py                   # Main download pipeline
+│   ├── seed_from_csv.py             # Import TuneMyMusic CSV export
 │   ├── sync_to_jellyfin.py          # Jellyfin sync utility
 │   └── setup.sh                     # One-command setup
 ├── deployment/
@@ -140,18 +194,20 @@ The discovery phase (AI web_search for similar artists) integrates with cron run
 
 ## How Discovery Works
 
-1. **Scan** — Reads your Jellyfin library to find top artists by track count
-2. **Analyze** — If AudioMuse-AI is deployed, uses sonic clustering to identify genres/moods
-3. **Search** — For each top artist, web searches for "artists similar to X" 
-4. **Curate** — Builds a list of 8–12 new candidate artists
-5. **Track hunt** — Finds each artist's 2–3 most popular tracks
-6. **Download** — Searches Soulseek (primary) for each track, queues best match
-7. **Sync** — Copies organized files to Jellyfin, triggers library scan
+1. **Seed** — Import your taste via TuneMyMusic CSV (initial) or your Jellyfin library (ongoing)
+2. **Scan** — Reads your library to find top artists by track count
+3. **Analyze** — If AudioMuse-AI is deployed, uses sonic clustering to identify genres/moods
+4. **Search** — For each top artist, web searches for "artists similar to X"
+5. **Curate** — Builds a list of 8–12 new candidate artists
+6. **Track hunt** — Finds each artist's 2–3 most popular tracks
+7. **Download** — Searches Soulseek (primary) for each track, queues best match
+8. **Sync** — Copies organized files to Jellyfin, triggers library scan
 
 ## Supported Sources
 
 | Source | Status | Best For |
 |--------|--------|----------|
+| **TuneMyMusic CSV** | ✅ Seed | Importing your existing library from any service |
 | **Soulseek** (slskd) | ✅ Primary | Obscure/niche electronic, world, downtempo |
 | **SoundCloud** (scdl) | ✅ Fallback | Indie, emerging artists |
 | **Torrents** (Jackett) | ✅ Fallback | Mainstream/popular albums |
@@ -174,6 +230,39 @@ docker logs mc-jackett | grep FlareSolverr
 **No results from discovery:**
 The cron job uses web_search — ensure the system running it has internet access and web_search capability.
 
+**CSV not parsing:**
+```bash
+# Check the first few lines to see the column names:
+head -5 ~/Downloads/tunemymusic-export.csv
+```
+
+## Full Workflow Example
+
+```bash
+# 1. Export your SoundCloud/Spotify liked tracks from tunemymusic.com
+# 2. Clone and start services
+git clone https://github.com/TerexitariusStomp/music-curator.git
+cd music-curator
+cp .env.example .env
+# Edit .env with your Soulseek credentials
+docker compose up -d
+bash scripts/setup.sh
+
+# 3. Import your taste
+python3 scripts/seed_from_csv.py ~/Downloads/tunemymusic-export.csv
+
+# 4. Download everything
+python3 scripts/curator.py
+
+# 5. Set up weekly auto-discovery (crontab)
+echo "0 6 * * 1 cd \$HOME/music-curator && python3 scripts/curator.py" | crontab -
+
+# 6. (Optional) Deploy AudioMuse for sonic analysis
+docker compose -f deployment/audiomuse-docker-compose.yml up -d
+```
+
+Your music collection now grows automatically — every Monday it finds new artists similar to what you already have, downloads them, and pops them into Jellyfin.
+
 ## License
 
 MIT
@@ -184,3 +273,4 @@ MIT
 - [slskd](https://github.com/slskd/slskd) by jpdillingham
 - [Jackett](https://github.com/Jackett/Jackett)
 - [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr)
+- [TuneMyMusic](https://www.tunemymusic.com/) — Library transfer tool
