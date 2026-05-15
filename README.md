@@ -40,9 +40,63 @@
 - Docker + Docker Compose
 - Python 3.8+
 - A [Soulseek](https://www.slsknet.org/) account (free)
-- Jellyfin server (or just a music directory)
 
-### 1. Clone & Setup
+### 1. Set Up Jellyfin (Music Server)
+
+Jellyfin is your personal music streaming server. It organizes your library and streams to any device.
+
+**Install via Docker (recommended):**
+
+```bash
+mkdir -p /opt/jellyfin/{config,cache,media/music}
+docker run -d \
+  --name jellyfin \
+  --restart unless-stopped \
+  -p 8096:8096 \
+  -v /opt/jellyfin/config:/config \
+  -v /opt/jellyfin/cache:/cache \
+  -v /opt/jellyfin/media:/media \
+  jellyfin/jellyfin:latest
+```
+
+Or add it to your `docker-compose.yml`:
+
+```yaml
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    ports:
+      - "8096:8096"
+    volumes:
+      - /opt/jellyfin/config:/config
+      - /opt/jellyfin/cache:/cache
+      - /opt/jellyfin/media:/media
+```
+
+**Install via apt (Linux):**
+
+```bash
+# Add Jellyfin repo
+curl -fsSL https://repo.jellyfin.org/install.sh | sudo bash
+```
+
+**Configure Jellyfin:**
+
+1. Open http://localhost:8096 and complete the setup wizard
+2. Add a **Music** library pointing to `/media/music`
+3. That's it — your music curator will sync downloaded tracks here
+
+**Mobile Apps:**
+
+Jellyfin has native mobile apps so you can listen anywhere:
+- **Android** — [Google Play](https://play.google.com/store/apps/details?id=org.jellyfin.mobile) or [F-Droid](https://f-droid.org/packages/org.jellyfin.mobile/)
+- **iOS** — [App Store](https://apps.apple.com/us/app/jellyfin-mobile/id1480192611)
+- **Android TV** / **Apple TV** / **Roku** — available via respective app stores
+- **Kodi** — Jellyfin addon for Kodi
+- **Web** — Any browser at your server's URL
+
+### 2. Clone & Setup
 
 ```bash
 git clone https://github.com/TerexitariusStomp/music-curator.git
@@ -52,7 +106,7 @@ cp .env.example .env
 
 Edit `.env` with your Soulseek credentials and paths.
 
-### 2. Start Services
+### 3. Start Services
 
 ```bash
 docker compose up -d
@@ -66,7 +120,7 @@ This starts:
 - **FlareSolverr** — Cloudflare bypass for private trackers (port 8191)
 - **SABnzbd** — Usenet downloader (port 8075)
 
-### 3. Seed Your Library (Initial Batch)
+### 4. Seed Your Library (Initial Batch)
 
 Import your existing music taste from SoundCloud, Spotify, Apple Music, etc.:
 
@@ -87,7 +141,7 @@ This feeds your liked tracks into the **discovery queue**. The curator will sear
 python3 scripts/curator.py
 ```
 
-### 4. Run AI Discovery & Download
+### 5. Run AI Discovery & Download
 
 After seeding, the system finds new music you'll like:
 
@@ -97,12 +151,12 @@ python3 scripts/curator.py
 
 The weekly cron job handles this automatically going forward.
 
-### 5. Configure Jackett (Torrent Fallback)
+### 6. Configure Jackett (Torrent Fallback)
 
 Open http://localhost:9117 → **Add Indexer** → check public trackers:
 - 1337x, KickAssTorrents, LimeTorrents, The Pirate Bay, TorrentGalaxy
 
-### 6. Optional: AudioMuse-AI (Sonic Analysis)
+### 7. Optional: AudioMuse-AI (Sonic Analysis)
 
 For audio-based similarity (analyzes actual sound, not just metadata):
 
