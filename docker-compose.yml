@@ -1,0 +1,68 @@
+services:
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: mc-qbittorrent
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+      - WEBUI_PORT=8070
+    volumes:
+      - ./config/qbittorrent:/config
+      - ./downloads:/downloads
+    ports:
+      - "8070:8070"
+      - "6881:6881"
+      - "6881:6881/udp"
+    restart: unless-stopped
+
+  slskd:
+    image: ghcr.io/slskd/slskd:latest
+    container_name: mc-slskd
+    volumes:
+      - ./config/slskd.yml:/app/slskd.yml:ro
+    ports:
+      - "5000:5030"
+    restart: unless-stopped
+
+  jackett:
+    image: lscr.io/linuxserver/jackett:latest
+    container_name: mc-jackett
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+      - ADMIN_ENABLED=true
+    volumes:
+      - ./config/jackett:/config
+    ports:
+      - "9117:9117"
+    restart: unless-stopped
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: mc-flaresolverr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+      - LOG_LEVEL=info
+      - CAPTCHA_SOLVER=none
+    ports:
+      - "8191:8191"
+    restart: unless-stopped
+
+  sabnzbd:
+    image: lscr.io/linuxserver/sabnzbd:latest
+    container_name: mc-sabnzbd
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+      - WEBUI_PORT=8080
+    volumes:
+      - ./config/sabnzbd:/config
+      - ./downloads:/downloads
+    ports:
+      - "8075:8080"
+    restart: unless-stopped

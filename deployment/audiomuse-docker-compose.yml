@@ -1,0 +1,80 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: audiomuse-redis
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: audiomuse-postgres
+    environment:
+      POSTGRES_USER: audiomuse
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:-audiomuse2025!}
+      POSTGRES_DB: audiomusedb
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  audiomuse-flask:
+    image: ghcr.io/neptunehub/audiomuse-ai:latest
+    container_name: audiomuse-flask
+    ports:
+      - "8002:8000"
+    environment:
+      SERVICE_TYPE: flask
+      TZ: UTC
+      POSTGRES_USER: audiomuse
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:-audiomuse2025!}
+      POSTGRES_DB: audiomusedb
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      TEMP_DIR: /app/temp_audio
+      JELLYFIN_SERVER_URL: \${JELLYFIN_URL:-http://host.docker.internal:8096}
+      JELLYFIN_API_KEY: ""
+    volumes:
+      - \${JELLYFIN_MUSIC_PATH:-/opt/jellyfin/media/music}:/jellyfin/music:ro
+      - temp-flask:/app/temp_audio
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - redis
+      - postgres
+    restart: unless-stopped
+
+  audiomuse-worker:
+    image: ghcr.io/neptunehub/audiomuse-ai:latest
+    container_name: audiomuse-worker
+    environment:
+      SERVICE_TYPE: worker
+      TZ: UTC
+      POSTGRES_USER: audiomuse
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:-audiomuse2025!}
+      POSTGRES_DB: audiomusedb
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      TEMP_DIR: /app/temp_audio
+      JELLYFIN_SERVER_URL: \${JELLYFIN_URL:-http://host.docker.internal:8096}
+      JELLYFIN_API_KEY: ""
+    volumes:
+      - \${JELLYFIN_MUSIC_PATH:-/opt/jellyfin/media/music}:/jellyfin/music:ro
+      - temp-worker:/app/temp_audio
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - redis
+      - postgres
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  postgres-data:
+  temp-flask:
+  temp-worker:

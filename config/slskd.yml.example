@@ -1,0 +1,19 @@
+soulseek:
+  username: \${SOULSEEK_USERNAME}
+  password: \${SOULSEEK_PASSWORD}
+  address: vps.slsknet.org
+  port: 2271
+downloads:
+  directory: /downloads/music
+  incomplete_directory: /downloads/incomplete
+shares:
+  directory: /downloads/shared
+logging:
+  level: Info
+web:
+  url_bases:
+    - http://localhost:5000
+  authentication:
+    disabled: true
+  feature:
+    swagger: true
